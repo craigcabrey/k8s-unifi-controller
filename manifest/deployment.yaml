@@ -22,6 +22,10 @@ spec:
         app.kubernetes.io/name: k8s-unifi-controller
     spec:
       serviceAccountName: k8s-unifi-controller
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        feature.node.kubernetes.io/network-interface-external.present: "true"
       containers:
         - name: k8s-unifi-controller
           image: ghcr.io/craigcabrey/k8s-unifi-controller:latest
@@ -31,6 +35,14 @@ spec:
             - --unifi-insecure
             - --watch
             - --metrics
+            - --ipv6-prefix-interface
+            - external
+            - --ipv6-prefix-pool
+            - metallb-system/external=$PUBLIC_IPV6_PREFIX:dead:d0d0::/128
+            - --ipv6-prefix-pool
+            - metallb-system/internal=$PUBLIC_IPV6_PREFIX:dead:d0d0::1/128
+            - --ipv6-prefix-pool
+            - metallb-system/default=$PUBLIC_IPV6_PREFIX:dead:d0d1::/96
           envFrom:
             - secretRef:
                 name: k8s-unifi-controller

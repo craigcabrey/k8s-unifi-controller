@@ -1,6 +1,8 @@
 use lazy_static::lazy_static;
 use log::info;
-use prometheus::{Encoder, IntCounter, TextEncoder, opts, register_int_counter};
+use prometheus::{
+    Encoder, GaugeVec, IntCounter, TextEncoder, opts, register_gauge_vec, register_int_counter,
+};
 use std::net::IpAddr;
 use warp::Filter;
 
@@ -86,6 +88,29 @@ lazy_static! {
         "reconciliation_failures_total",
         "Total number of failed reconciliations"
     ))
+    .unwrap();
+    pub static ref IPV6_PREFIX_CHANGES_TOTAL: IntCounter = register_int_counter!(opts!(
+        "ipv6_prefix_changes_total",
+        "Total number of IPv6 prefix changes detected"
+    ))
+    .unwrap();
+    pub static ref IPV6_POOL_UPDATES_TOTAL: IntCounter = register_int_counter!(opts!(
+        "ipv6_pool_updates_total",
+        "Total number of MetalLB IPAddressPool patches attempted"
+    ))
+    .unwrap();
+    pub static ref IPV6_POOL_UPDATE_FAILURES_TOTAL: IntCounter = register_int_counter!(opts!(
+        "ipv6_pool_update_failures_total",
+        "Total number of failed MetalLB IPAddressPool patches"
+    ))
+    .unwrap();
+    pub static ref IPV6_PREFIX_CURRENT: GaugeVec = register_gauge_vec!(
+        opts!(
+            "ipv6_prefix_current",
+            "Current IPv6 prefix observed by the controller (value is always 1)"
+        ),
+        &["prefix"]
+    )
     .unwrap();
 }
 

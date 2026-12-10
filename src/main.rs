@@ -6,13 +6,14 @@ use kube::{
     runtime::watcher,
 };
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use log::{LevelFilter, debug, error, info};
 use std::collections::HashSet;
 use std::net::IpAddr;
 
 use tokio::signal::unix::{SignalKind, signal};
 
+mod ipv6;
 mod metrics;
 mod models;
 mod unifi;
@@ -80,6 +81,21 @@ struct Cli {
     /// Token for API access (also settable via UNIFI_OPERATOR_UNIFI_TOKEN environment variable)
     #[arg(long, env = "UNIFI_OPERATOR_UNIFI_TOKEN")]
     unifi_token: String,
+
+    /// Network interface to poll for global IPv6 addresses. Setting this enables IPv6 prefix
+    /// monitoring and requires the pod to run with hostNetwork: true.
+    #[arg(long)]
+    ipv6_prefix_interface: Option<String>,
+
+    /// Seconds between IPv6 prefix polls
+    #[arg(long, default_value = "5")]
+    ipv6_prefix_poll_interval_secs: u64,
+
+    /// MetalLB IPAddressPool to keep in sync with the current IPv6 prefix.
+    /// Format: "namespace/name=$PUBLIC_IPV6_PREFIX:dead:d0d0::/128" (bare "name=..." implies
+    /// namespace metallb-system). Repeatable.
+    #[arg(long = "ipv6-prefix-pool")]
+    ipv6_prefix_pools: Vec<String>,
 }
 
 async fn process_firewall_group(
@@ -457,6 +473,15 @@ async fn main() -> Result<()> {
         tokio::spawn(metrics_server(cli.metrics_host.clone(), cli.metrics_port));
     }
 
+    // IPv6 prefix monitoring: validate flag combination and spawn the monitor loop
+    let monitor_mode =
+        ipv6::resolve_prefix_monitor_mode(&cli.ipv6_prefix_interface, &cli.ipv6_prefix_pools)?;
+    if monitor_mode == ipv6::PrefixMonitorMode::LogOnly {
+        log::warn!(
+            "no --ipv6-prefix-pool configured; prefix changes will only be logged"
+        );
+    }
+
     let config = if cli.local_cluster {
         info!("Using local cluster config");
         Config::infer().await?
@@ -465,6 +490,25 @@ async fn main() -> Result<()> {
         Config::incluster_env()?
     };
     let client = Client::try_from(config)?;
+
+    if let Some(interface) = cli.ipv6_prefix_interface.clone() {
+        let targets: Vec<ipv6::PoolTarget> = cli
+            .ipv6_prefix_pools
+            .iter()
+            .map(|spec| {
+                ipv6::parse_pool_target(spec)
+                    .with_context(|| format!("invalid --ipv6-prefix-pool spec '{}'", spec))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        info!("IPv6 prefix monitoring enabled on interface {}", interface);
+        tokio::spawn(ipv6::monitor_ipv6_prefix(
+            interface,
+            cli.ipv6_prefix_poll_interval_secs,
+            targets,
+            client.clone(),
+            cli.dry_run,
+        ));
+    }
 
     let unifi_client = unifi::UnifiClient::new(
         cli.unifi_hostname,
