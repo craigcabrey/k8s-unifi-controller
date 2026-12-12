@@ -1,5 +1,5 @@
 # Stage 1: Builder
-FROM rust:latest AS builder
+FROM rust:1.100 AS builder
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ COPY src ./src
 RUN cargo build --release
 
 # Stage 2: Runtime
-FROM debian:stable-slim
+FROM debian:13-slim
 
 WORKDIR /app
 
