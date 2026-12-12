@@ -24,4 +24,4 @@ tokio-util = { version = "0.7", features = ["io"] }
 hyper = { version = "0.14", features = ["full"] }
 
 [dev-dependencies]
-mockall = "0.12.1"
+mockall = "0.15.0"
