@@ -158,6 +158,8 @@ pub fn rewrite_addresses(current: &[String], desired: &DesiredAddress) -> Vec<St
                         | ((segments[2] as u64) << 16)
                         | segments[3] as u64;
                     if upper == desired.upper64 {
+                        // Already matches semantically (even if formatted non-canonically, e.g. `::1` vs `:0:1`).
+                        replaced = true;
                         return entry.clone();
                     }
                     replaced = true;
@@ -545,6 +547,19 @@ fe800000000000000000000000000001 02 40 20 80 eth0
     fn test_rewrite_addresses_already_correct() {
         let current = vec!["2001:db8:1:2:dead:d0d0::/128".to_string()];
         let result = rewrite_addresses(&current, &desired_128());
+        assert_eq!(result, current);
+    }
+
+    #[test]
+    fn test_rewrite_addresses_non_canonical_existing_untouched() {
+        let desired =
+            render_pool_address("$PUBLIC_IPV6_PREFIX:dead:d0d0::1/128", "2605:a601:aa26:d103")
+                .unwrap();
+        let current = vec![
+            "192.168.5.3/32".to_string(),
+            "2605:a601:aa26:d103:dead:d0d0::1/128".to_string(),
+        ];
+        let result = rewrite_addresses(&current, &desired);
         assert_eq!(result, current);
     }
 
