@@ -360,22 +360,17 @@ impl UnifiClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use http;
-    use hyper;
     use mockall::*;
     use serde_json::json;
-    use std::io::Cursor;
     use tokio;
-    use tokio_util::io::ReaderStream;
 
     // Helper function to create a mock response
     fn mock_response(status: reqwest::StatusCode, body: serde_json::Value) -> reqwest::Response {
-        let builder = http::Response::builder()
+        let response = http::Response::builder()
             .status(status)
-            .header("content-type", "application/json");
-        let body_bytes = body.to_string().into_bytes();
-        let body_reader = ReaderStream::new(Cursor::new(body_bytes));
-        let response = builder.body(hyper::Body::wrap_stream(body_reader)).unwrap();
+            .header("content-type", "application/json")
+            .body(body.to_string().into_bytes())
+            .unwrap();
         reqwest::Response::from(response)
     }
 

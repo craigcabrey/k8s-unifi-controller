@@ -7,6 +7,14 @@ updates:
       day: "monday"
     open-pull-requests-limit: 10
     groups:
+      kube-stack:
+        patterns:
+          - "kube"
+          - "k8s-openapi"
+      http-stack:
+        patterns:
+          - "http"
+          - "reqwest"
       cargo-minor-patch:
         patterns:
           - "*"
